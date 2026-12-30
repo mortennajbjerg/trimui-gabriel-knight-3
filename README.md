@@ -9,6 +9,10 @@ A native aarch64 port of *Gabriel Knight 3: Blood of the Sacred, Blood of the Da
 - Gamepad mapped to mouse/keyboard with `gptokeyb2`; menu entry: **Ports → Gabriel Knight 3**.
 - **No game data is included** — you must own Gabriel Knight 3 (GOG or Steam) and copy its data files yourself.
 
+> **Vibecoded — use at your own risk.** This port was built largely by AI coding agents with human
+> direction and testing. It works on the tested device, but it comes as-is with no warranty or
+> support: back up your SD card and save files before trying it.
+>
 ## Requirements
 
 - TrimUI Smart Pro S (TG5050) running NextOS — the only device tested. (glibc 2.33, aarch64, 1280×720)
