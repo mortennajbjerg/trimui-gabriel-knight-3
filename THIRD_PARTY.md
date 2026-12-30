@@ -9,6 +9,8 @@ This project builds on the work of many people. Thank you.
 | **G-Engine** | Clark Kromenak (`kromenak`) — https://github.com/kromenak/gengine | GPL-3.0 | Upstream commit `cb71f5e21a7e3bced91b841f906ead6f9c6bad81`. Patched by this project (`patches/`). |
 | **Gabriel Knight 3: Blood of the Sacred, Blood of the Damned** | © 1999 Sierra On-Line / Activision | Proprietary | **Not included.** You must own the game and copy its `Data` files yourself (`.brn`, `.bik`, `.avi`). |
 
+The README banner includes an in-game Gabriel Knight 3 screenshot (© Sierra On-Line / Activision), used solely to illustrate the port.
+
 Bundled inside G-Engine itself and used by this port:
 
 | Component | Author | License |

@@ -1,5 +1,7 @@
 # Gabriel Knight 3 — TrimUI Smart Pro S (G-Engine port)
 
+![Gabriel Knight 3 running on a TrimUI Smart Pro S](docs/banner.png)
+
 A native aarch64 port of *Gabriel Knight 3: Blood of the Sacred, Blood of the Damned* for the
 **TrimUI Smart Pro S** (Allwinner A523, NextOS), powered by the open-source
 [G-Engine](https://github.com/kromenak/gengine) rewrite and packaged as a PortMaster-style port.
