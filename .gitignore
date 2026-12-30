@@ -1,0 +1,24 @@
+# Local build tree / artifacts
+/work/
+/dist/
+/logs/
+/toolchain/aarch64/
+/deps/aarch64/
+/deps/build/
+/deps/sources/
+/deps/weston_pkg*.squashfs
+*.squashfs
+*.zip
+
+# Built runtime payload (shipped in releases, not in git)
+/port/gk3/gk3
+/port/gk3/libs.aarch64/
+/port/gk3/Assets/
+/port/gk3/gamedata/
+/port/gk3/test.env
+
+# Game data — NEVER commit
+*.brn
+*.bik
+*.avi
+gamedata/

@@ -1,0 +1,10 @@
+{
+  "package": "portmaster-gk3",
+  "label": "Gabriel Knight 3",
+  "icontop": "icon.png",
+  "icon": "",
+  "background": "",
+  "themecolor": "61A8DD",
+  "launch": "/mnt/SDCARD/Data/ports/gk3.sh",
+  "description": "Gabriel Knight 3: Blood of the Sacred, Blood of the Damned. Open-source G-Engine native aarch64 port (SDL2 audio, gl4es + Weston). Copy your own GOG/Steam Data files into Data/ports/gk3/gamedata. See github.com/mortennajbjerg/trimui-gabriel-knight-3"
+}

@@ -1,0 +1,50 @@
+{
+  "version": 4,
+  "name": "gk3.zip",
+  "items": [
+    "gk3.sh",
+    "gk3"
+  ],
+  "items_opt": null,
+  "attr": {
+    "title": "Gabriel Knight 3: Blood of the Sacred, Blood of the Damned",
+    "porter": [
+      "mortennajbjerg"
+    ],
+    "desc": "Sierra's 1999 3D point-and-click adventure running on the open-source G-Engine rewrite (native aarch64, SDL2 audio, gl4es + Weston via the PortMaster weston_pkg runtime). TrimUI Smart Pro S (TG5050 / NextOS). Game data is not included.",
+    "desc_md": null,
+    "inst": "Download the release zip and extract it to the SD card root. Copy your own Gabriel Knight 3 data files (all .brn, .bik and .avi files from the game's Data folder, e.g. unpacked from your GOG installer with innoextract) into Data/ports/gk3/gamedata/. Launch from Ports -> Gabriel Knight 3.",
+    "inst_md": "Download the latest release zip (`gk3-trimui-v*.zip`) from the Releases page and extract it to the SD card root. Then copy **your own** Gabriel Knight 3 data files into `Data/ports/gk3/gamedata/`:\n\n- **GOG offline installer**: `innoextract -d gk3 setup_gabriel_knight3_2.0.0.11.exe` then copy `gk3/app/Data/*.brn`, `*.bik`, `*.avi` into `Data/ports/gk3/gamedata/`.\n- **Steam/installed PC copy**: copy all `.brn`, `.bik`, `.avi` files from the game's `Data/` folder.\n\nThat is 48 files (8 `.brn`, 26 `.bik`, 14 `.avi`, ~1.4 GB); `core.brn` must be present. Game files are not included in the release.",
+    "genres": [
+      "adventure"
+    ],
+    "image": {
+      "screenshot": "gk3/screenshot.png",
+      "covers": [],
+      "thumbnail": null,
+      "video": null
+    },
+    "rtr": false,
+    "exp": false,
+    "runtime": [],
+    "store": [
+      {
+        "name": "GOG",
+        "gameurl": "https://www.gog.com/game/gabriel_knight_3_blood_of_the_sacred_blood_of_the_damned",
+        "developerurl": "https://www.sierrastudios.com/"
+      },
+      {
+        "name": "Steam",
+        "gameurl": "https://store.steampowered.com/app/266340/",
+        "developerurl": "https://www.sierrastudios.com/"
+      }
+    ],
+    "availability": "paid",
+    "reqs": [],
+    "arch": [
+      "aarch64"
+    ],
+    "min_glibc": "2.33"
+  },
+  "inst": "See README.md on github.com/mortennajbjerg/trimui-gabriel-knight-3. Game files are not included."
+}

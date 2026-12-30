@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<gameList>
+  <game>
+    <path>./gk3.sh</path>
+    <name>Gabriel Knight 3</name>
+    <desc>Gabriel Knight 3: Blood of the Sacred, Blood of the Damned on the open-source G-Engine (native aarch64, gl4es + Weston). Requires your own GOG/Steam game data.</desc>
+    <releasedate>19991119T000000</releasedate>
+    <developer>Sierra Studios</developer>
+    <publisher>Sierra On-Line</publisher>
+    <genre>Adventure</genre>
+    <image>./gk3/screenshot.png</image>
+  </game>
+</gameList>

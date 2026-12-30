@@ -1,0 +1,25 @@
+# Gabriel Knight 3 - gamepad to mouse/keyboard (gptokeyb2)
+# GK3 is 100% mouse driven (context cursor). Left stick / D-pad move the pointer.
+# Same format as the A New Beginning port on this device (gptokeyb2 from PortMaster).
+
+[config]
+mouse_delay = 16
+deadzone_mode = scaled_radial
+deadzone_scale = 12
+deadzone_x = 2000
+deadzone_y = 2000
+
+[controls]
+a = "mouse_left"
+b = "mouse_right"
+x = mouse_slow
+y = "space"
+
+l1 = "mouse_wheel_up"
+r1 = "mouse_wheel_down"
+
+start = "esc"
+back = "esc"
+
+dpad = mouse_movement
+left_analog = mouse_movement

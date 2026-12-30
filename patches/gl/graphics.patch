@@ -1,0 +1,478 @@
+diff --git a/Assets/Uber.glsl b/Assets/Uber.glsl
+index 52245a4..8548ee2 100644
+--- a/Assets/Uber.glsl
++++ b/Assets/Uber.glsl
+@@ -1,10 +1,47 @@
+ // This single "Uber" GLSL contains vertex & fragment shaders for G-Engine rendering.
+ // Benefits of this approach: fewer shader files to wrangle, less shader code duplication.
+ // Downsides to this approach: can be harder to maintain interleaving shader features!
++//
++// GL4ES / GLES2 COMPATIBILITY:
++// When GAPI_OpenGL detects gl4es (or any GL < 3.0 compatibility context), it prepends
++// "#version 120" and "#define GENGINE_GL4ES 1" to the source. gl4es translates GLSL 1.20
++// into GLSL ES 1.00 for the GLES2 driver, so that path must use GLSL 1.20 syntax:
++// attribute/varying, texture2D/textureCube and gl_FragColor.
++// The default path keeps the original GLSL 3.30 core syntax for desktop GL.
++//
++// Note: uniform default values are applied by GAPI_OpenGL::CreateShader() right after
++// linking, because GLSL ES 1.00 does not allow initializers on uniform declarations.
+ 
+ #ifdef VERTEX_SHADER
+     // INPUT VERTEX DATA
+     // If a mesh doesn't include certain vertex data, defaults are used.
++    #ifdef GENGINE_GL4ES
++    attribute vec3 vPos;   // Required
++    attribute vec4 vColor; // Defaults to (0, 0, 0, 1)
++    attribute vec3 vNormal; // Defaults to (0, 0, 1)
++    attribute vec2 vUV1;    // Defaults to (0, 1)
++
++    // OUTPUTS
++    // Values passed to the fragment shader.
++    varying vec4 fColor;
++    varying vec3 fNormal;
++    varying vec2 fUV1;
++
++    #ifdef FEATURE_LIGHTING
++    // Calculated direction from this vertex to the light source, in local space.
++    varying vec3 fLightDir;
++    #endif
++
++    #ifdef FEATURE_LIGHTMAPS
++    // Secondary UV for sampling a lightmap texture.
++    varying vec2 fUV2;
++    #endif
++
++    #ifdef FEATURE_SKYBOX
++    // A direction vector "UV" used to sample the skybox cubemap in fragment shader.
++    varying vec3 fCubemapUV;
++    #endif
++    #else
+     in vec3 vPos;       // Required
+     in vec4 vColor;     // Defaults to (0, 0, 0, 1)
+     in vec3 vNormal;    // Defaults to (0, 0, 1)
+@@ -30,6 +67,7 @@
+     // A direction vector "UV" used to sample the skybox cubemap in fragment shader.
+     out vec3 fCubemapUV;
+     #endif
++    #endif
+ 
+     // UNIFORMS
+     // Matrices converting from object space to projection space.
+@@ -39,7 +77,8 @@
+ 
+     #ifdef FEATURE_LIGHTING
+     // The position of the light source, in world space.
+-    uniform vec4 uLightPos = vec4(0.0f, 0.0f, 0.0f, 1.0f);
++    // Default value (0, 0, 0, 1) is set in GAPI_OpenGL::CreateShader().
++    uniform vec4 uLightPos;
+ 
+     // The light pos needs to be converted to object space.
+     // Passing this as a uniform avoids having to recalculate it per-vertex.
+@@ -53,14 +92,15 @@
+ 
+     #ifdef FEATURE_DRAW_POINTS_AS_CIRCLES
+     // When drawing point primitives, the size of a point in pixels.
+-    uniform float gPointSize = 6.0f;
++    // Default value 6.0 is set in GAPI_OpenGL::CreateShader().
++    uniform float gPointSize;
+     #endif
+ 
+     void main()
+     {
+         // Transform vertex position obj->world->view->proj.
+         // Every shader variant needs to do this.
+-        gl_Position = gWorldToProjMatrix * gObjectToWorldMatrix * vec4(vPos, 1.0f);
++        gl_Position = gWorldToProjMatrix * gObjectToWorldMatrix * vec4(vPos, 1.0);
+ 
+         // Certain vertex attributes aren't needed in the vertex shader.
+         // But we need them in the fragment shader, so pass them through!
+@@ -86,7 +126,7 @@
+ 
+         // Pass surface-to-light offset to pixel shader.
+         // Do not normalize for proper interpolation.
+-        fLightDir = (localLightPos - vec4(vPos, 1.0f)).xyz;
++        fLightDir = (localLightPos - vec4(vPos, 1.0)).xyz;
+         #endif
+ 
+         #ifdef FEATURE_DRAW_POINTS_AS_CIRCLES
+@@ -94,8 +134,26 @@
+         gl_PointSize = gPointSize;
+         #endif
+     }
+-#elif defined(FRAGMENT_SHADER)
++#else
++#ifdef FRAGMENT_SHADER
+     // INPUTS (should match vertex shader outputs above)
++    #ifdef GENGINE_GL4ES
++    varying vec4 fColor;
++    varying vec3 fNormal;
++    varying vec2 fUV1;
++
++    #ifdef FEATURE_LIGHTING
++    varying vec3 fLightDir;
++    #endif
++
++    #ifdef FEATURE_LIGHTMAPS
++    varying vec2 fUV2;
++    #endif
++
++    #ifdef FEATURE_SKYBOX
++    varying vec3 fCubemapUV;
++    #endif
++    #else
+     in vec4 fColor;
+     in vec3 fNormal;
+     in vec2 fUV1;
+@@ -114,10 +172,12 @@
+ 
+     // OUTPUTS (must always be a vec4 color)
+     out vec4 oColor;
++    #endif
+ 
+     // UNIFORMS
+     // A (tint) color. Multiplied in right after sampling.
+-    uniform vec4 uColor = vec4(1.0f, 1.0f, 1.0f, 1.0f);
++    // Default value (1, 1, 1, 1) is set in GAPI_OpenGL::CreateShader().
++    uniform vec4 uColor;
+ 
+     // Texels with alpha below this value will be discarded.
+     // Typically, 0 => "alpha test disabled", greater than 0 => "alpha test enabled".
+@@ -125,8 +185,9 @@
+ 
+     // Acts like a "chroma key" to discard a certain texel color (typically magenta).
+     // The tolerance allows some error tolerance for close-but-not-exact colors.
+-    uniform vec4 gDiscardColor = vec4(1.0f, 0.0f, 1.0f, 1.0f);
+-    uniform float gDiscardColorTolerance = 0.1f;
++    // Default values are set in GAPI_OpenGL::CreateShader().
++    uniform vec4 gDiscardColor;
++    uniform float gDiscardColorTolerance;
+ 
+     #ifdef FEATURE_TEXTURING
+     // Samples a diffuse texture.
+@@ -136,10 +197,12 @@
+     #ifdef FEATURE_LIGHTING
+     // Base level of lighting in the scene.
+     // Even if no light source is touching the surface, it will be this bright.
+-    uniform vec4 uAmbientColor = vec4(0.06f, 0.08f, 0.06f, 1.0f);
++    // Default value (0.06, 0.08, 0.06, 1) is set in GAPI_OpenGL::CreateShader().
++    uniform vec4 uAmbientColor;
+ 
+     // Color of light source in the scene.
+-    uniform vec4 uLightColor = vec4(0.6f, 0.6f, 0.6f, 1.0f);
++    // Default value (0.6, 0.6, 0.6, 1) is set in GAPI_OpenGL::CreateShader().
++    uniform vec4 uLightColor;
+     #endif
+ 
+     #ifdef FEATURE_LIGHTMAPS
+@@ -147,11 +210,13 @@
+     uniform sampler2D uLightmap;
+ 
+     // For debugging, can be set to disable diffuse texture, leaving only lightmap visible.
+-    uniform float uDiffuseVisible = 1.0f; // 1 = diffuse visible, 0 = only lightmap visible
++    // 1 = diffuse visible, 0 = only lightmap visible. Default is set in GAPI_OpenGL::CreateShader().
++    uniform float uDiffuseVisible;
+ 
+     // A multiplier for the lightmap's RGB.
+     // Because lightmaps use "multiply" blend type, a higher multiplier actually makes the shadows weaker/fainter.
+-    uniform float uLightmapMultiplier = 2.0f;
++    // Default value 2.0 is set in GAPI_OpenGL::CreateShader().
++    uniform float uLightmapMultiplier;
+     #endif
+ 
+     #ifdef FEATURE_SKYBOX
+@@ -162,19 +227,35 @@
+     uniform vec4 uReplaceColor;
+     #endif
+ 
++    // Texture sampling helpers. GLSL 3.30 uses the overloaded texture(); GLSL 1.20
++    // (and GLSL ES 1.00 behind gl4es) uses texture2D()/textureCube().
++    #ifdef GENGINE_GL4ES
++    vec4 SampleTexture2D(sampler2D s, vec2 uv) { return texture2D(s, uv); }
++    vec4 SampleTextureCube(samplerCube s, vec3 uvw) { return textureCube(s, uvw); }
++    #else
++    vec4 SampleTexture2D(sampler2D s, vec2 uv) { return texture(s, uv); }
++    vec4 SampleTextureCube(samplerCube s, vec3 uvw) { return texture(s, uvw); }
++    #endif
++
+     void main()
+     {
+         // If using textures, sample the texture and tint by uColor uniform.
+         // If not using textures, use the input interpolated color from the vertex shader.
++        // Nested #ifdef instead of #elif defined(...): gl4es' GLSL preprocessor in 1.1.5
++        // rejects both '#elif' and 'defined(...)' ("Identifier required after 'defined' operator").
+         #ifdef FEATURE_SKYBOX
+-        vec4 texel = texture(uCubeMap, fCubemapUV);
+-        #elif defined(FEATURE_COLOR_REPLACE)
+-        vec4 texel = texture(uDiffuse, fUV1);
+-        #elif defined(FEATURE_TEXTURING)
+-        vec4 texel = texture(uDiffuse, fUV1) * uColor;
++        vec4 texel = SampleTextureCube(uCubeMap, fCubemapUV);
++        #else
++        #ifdef FEATURE_COLOR_REPLACE
++        vec4 texel = SampleTexture2D(uDiffuse, fUV1);
++        #else
++        #ifdef FEATURE_TEXTURING
++        vec4 texel = SampleTexture2D(uDiffuse, fUV1) * uColor;
+         #else
+         vec4 texel = fColor * uColor;
+         #endif
++        #endif
++        #endif
+ 
+         // Check for discard due to alpha test or discard color.
+         if(texel.a < gAlphaTest || distance(texel.rgb, gDiscardColor.rgb) < gDiscardColorTolerance) { discard; }
+@@ -204,7 +285,7 @@
+         vec3 lightDir = normalize(fLightDir);
+ 
+         // Lighting calculations!
+-        float saturate = clamp(dot(normalDir, lightDir), 0.0f, 1.0f);
++        float saturate = clamp(dot(normalDir, lightDir), 0.0, 1.0);
+         vec4 directColor = uLightColor * saturate;
+         vec4 allLightColors = uAmbientColor + directColor;
+         texel = allLightColors * texel;
+@@ -212,10 +293,10 @@
+ 
+         #ifdef FEATURE_LIGHTMAPS
+         // Show/hide diffuse texture. May want to show just lightmap texture for debugging.
+-        texel = (uDiffuseVisible * texel) + ((1.0f - uDiffuseVisible) * vec4(1.0f, 1.0f, 1.0f, 1.0f));
++        texel = (uDiffuseVisible * texel) + ((1.0 - uDiffuseVisible) * vec4(1.0, 1.0, 1.0, 1.0));
+ 
+         // Grab lightmap texel; apply multiplier.
+-        vec4 lightmapTexel = texture(uLightmap, fUV2);
++        vec4 lightmapTexel = SampleTexture2D(uLightmap, fUV2);
+         lightmapTexel.rgb *= uLightmapMultiplier;
+ 
+         // Create final output color.
+@@ -236,6 +317,11 @@
+         texel.a *= uColor.a;
+         #endif
+ 
++        #ifdef GENGINE_GL4ES
++        gl_FragColor = texel;
++        #else
+         oColor = texel;
++        #endif
+     }
+-#endif
+\ No newline at end of file
++#endif
++#endif
+diff --git a/Source/Engine/Rendering/Graphics/OpenGL/GAPI_OpenGL.cpp b/Source/Engine/Rendering/Graphics/OpenGL/GAPI_OpenGL.cpp
+index 9cb7994..f6a19dd 100644
+--- a/Source/Engine/Rendering/Graphics/OpenGL/GAPI_OpenGL.cpp
++++ b/Source/Engine/Rendering/Graphics/OpenGL/GAPI_OpenGL.cpp
+@@ -1,5 +1,8 @@
+ #include "GAPI_OpenGL.h"
+ 
++#include <cstdio>
++#include <cstring>
++
+ #include <GL/glew.h>
+ #include <imgui_impl_opengl3.h>
+ #include <imgui_impl_sdl.h>
+@@ -21,6 +24,12 @@ namespace GLState
+     // It's nice to do this in code (rather than baking this into the shader source file) so that shader source isn't tied to a specific GL version.
+     const char* shaderVersionDefine = "";
+ 
++    // True when running on gl4es (OpenGL -> GLES2 translation layer) or any GL < 3.0
++    // context. In that case shaders use the GLSL 1.20 compatibility path in Uber.glsl
++    // (attribute/varying/texture2D/gl_FragColor) and the preprocessor symbol
++    // GENGINE_GL4ES is defined for the shader source.
++    bool gl4esCompat = false;
++
+     // The texture unit that is currently active.
+     uint8_t activeTextureUnit = 0;
+     void SetTextureUnit(uint8_t textureUnit)
+@@ -156,9 +165,6 @@ bool GAPI_OpenGL::Init()
+     ERR_CHECK(SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3));
+     ERR_CHECK(SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3));
+ 
+-    // When we compile shaders, we want the version in the shader source to match the OpenGL version we used.
+-    GLState::shaderVersionDefine = "#version 330 core";
+-
+     // Request that color buffer has 32bpp (8 bits per channel).
+     {
+         ERR_CHECK(SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8));
+@@ -189,13 +195,57 @@ bool GAPI_OpenGL::Init()
+     //ERR_CHECK(SDL_GL_SetAttribute(SDL_GL_ACCELERATED_VISUAL, 1));
+ 
+     // Create OpenGL context.
++    // First try the modern desktop GL 3.3 core profile. If that fails (gl4es only
++    // emulates up to GL 2.1 and rejects 3.3 in glXCreateContextAttribsARB), fall back
++    // to a GL 2.1 compatibility context, which is what gl4es provides.
+     mContext = SDL_GL_CreateContext(Window::Get());
+     if(mContext == nullptr)
++    {
++        Logf("GL 3.3 core context unavailable (%s); retrying with GL 2.1 compatibility context", SDL_GetError());
++        SDL_ClearError();
++        ERR_CHECK(SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY));
++        ERR_CHECK(SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2));
++        ERR_CHECK(SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1));
++        mContext = SDL_GL_CreateContext(Window::Get());
++    }
++    if(mContext == nullptr)
+     {
+         Logf("Failed to create OpenGL context: %s", SDL_GetError());
+         return false;
+     }
+ 
++    // Detect gl4es / legacy GL and pick the matching GLSL dialect.
++    // gl4es reports e.g. "2.1 gl4es wrapper ..." and GLSL "1.20 via gl4es".
++    // It can translate GLSL 1.20 (attribute/varying/texture2D/gl_FragColor) to GLSL ES 1.00,
++    // but does not translate GLSL 1.30+ syntax (in/out, texture(), separate shader outputs).
++    {
++        const char* glVersion = reinterpret_cast<const char*>(glGetString(GL_VERSION));
++        const char* glVendor = reinterpret_cast<const char*>(glGetString(GL_VENDOR));
++        const char* glRenderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
++        const char* glslVersion = reinterpret_cast<const char*>(glGetString(GL_SHADING_LANGUAGE_VERSION));
++        Logf("OpenGL: vendor=%s version=%s renderer=%s glsl=%s",
++             glVendor ? glVendor : "(null)",
++             glVersion ? glVersion : "(null)",
++             glRenderer ? glRenderer : "(null)",
++             glslVersion ? glslVersion : "(null)");
++
++        bool isGl4es = (glVersion != nullptr && strstr(glVersion, "gl4es") != nullptr) ||
++                       (glRenderer != nullptr && (strstr(glRenderer, "gl4es") != nullptr || strstr(glRenderer, "GL4ES") != nullptr));
++        int majorVersion = 0;
++        int minorVersion = 0;
++        if(glVersion != nullptr)
++        {
++            std::sscanf(glVersion, "%d.%d", &majorVersion, &minorVersion);
++        }
++        // GLSL 330 core needs GL 3.3+. Anything older (including a 3.0-3.2 context that a
++        // driver may return for our GL 2.1 fallback request) must use the GLSL 1.20 path.
++        const bool legacyGL = majorVersion > 0 &&
++                              (majorVersion < 3 || (majorVersion == 3 && minorVersion < 3));
++        GLState::gl4esCompat = isGl4es || legacyGL;
++        GLState::shaderVersionDefine = GLState::gl4esCompat ? "#version 120" : "#version 330 core";
++        Logf("Shaders: %s (gl4esCompat=%d)", GLState::shaderVersionDefine, GLState::gl4esCompat ? 1 : 0);
++    }
++
+     // GLEW is required to expose certain vital OpenGL function bindings at runtime.
+     // For example, without GLEW, a call to glCreateShader would fail.
+     {
+@@ -222,8 +272,11 @@ bool GAPI_OpenGL::Init()
+     }
+ 
+     // Init OpenGL for IMGUI.
++    // ImGui's OpenGL3 backend supports GL 2.1 via its GLSL 1.20 shaders, but its
++    // default "#version 150" shaders would not compile through gl4es.
+     ImGui_ImplSDL2_InitForOpenGL(Window::Get(), mContext);
+-    ImGui_ImplOpenGL3_Init("#version 150");
++    ImGui_ImplOpenGL3_Init(GLState::gl4esCompat ? "#version 120" : "#version 150");
++    mImGuiInitialized = true;
+ 
+     // Enable the "gl_PointSize" parameter in vertex shaders.
+     // This allows us to specify on a per-object basis the size of point primitives.
+@@ -242,12 +295,21 @@ bool GAPI_OpenGL::Init()
+ 
+ void GAPI_OpenGL::Shutdown()
+ {
+-    // Shutdown OpenGL for IMGUI.
+-    ImGui_ImplOpenGL3_Shutdown();
+-    ImGui_ImplSDL2_Shutdown();
++    // Shutdown OpenGL for IMGUI. Only if Init() got far enough to initialise the backends
++    // (ImGui's shutdown dereferences backend data that would be null otherwise).
++    if(mImGuiInitialized)
++    {
++        ImGui_ImplOpenGL3_Shutdown();
++        ImGui_ImplSDL2_Shutdown();
++        mImGuiInitialized = false;
++    }
+ 
+     // Delete GL context.
+-    SDL_GL_DeleteContext(mContext);
++    if(mContext != nullptr)
++    {
++        SDL_GL_DeleteContext(mContext);
++        mContext = nullptr;
++    }
+ }
+ 
+ void GAPI_OpenGL::ImGuiNewFrame()
+@@ -588,7 +650,9 @@ BufferHandle GAPI_OpenGL::CreateVertexBuffer(uint32_t vertexCount, const VertexD
+             // Convert attribute values to GL types.
+             GLint count = attribute.count;
+             GLenum type = GL_FLOAT; //TODO: We can assume float for now...but when supporting other attribute types, we'll need some conversion logic.
+-            GLboolean normalize = attribute.normalize ? GL_TRUE : GL_FALSE;
++            // Normalization only applies to integer attribute types. Current attributes are all GL_FLOAT,
++            // so keep GL_FALSE (GLES2/gl4es drivers may reject normalized=TRUE with GL_FLOAT).
++            GLboolean normalize = (attribute.normalize && attribute.type != VertexAttribute::Type::Float) ? GL_TRUE : GL_FALSE;
+             int offset = vertexDefinition.CalculateAttributeOffset(attributeIndex, vertexCount);
+ 
+             // Define vertex attribute in VAO.
+@@ -756,7 +820,12 @@ namespace
+ ShaderHandle GAPI_OpenGL::CreateShader(const ShaderParams& shaderParams)
+ {
+     // Generate a #define string from the feature flag list.
++    // On gl4es/legacy GL, also define GENGINE_GL4ES so Uber.glsl uses its GLSL 1.20 path.
+     std::string defines;
++    if(GLState::gl4esCompat)
++    {
++        defines += "#define GENGINE_GL4ES 1\n";
++    }
+     for(auto& flag : shaderParams.featureFlags)
+     {
+         defines += "#define " + flag + " 1\n";
+@@ -817,6 +886,23 @@ ShaderHandle GAPI_OpenGL::CreateShader(const ShaderParams& shaderParams)
+         }
+     }
+ 
++    // GLSL ES 1.00 (used behind gl4es/GLES2) does not allow initializers on uniform
++    // declarations. Apply the former default values once, right after linking, so the
++    // initial uniform state matches the previous shader-initializer behavior. Uniforms
++    // not present in a particular shader variant are silently ignored (location < 0).
++    {
++        ShaderHandle handle = reinterpret_cast<ShaderHandle>(program);
++        SetShaderUniformVector4(handle, "uColor", Vector4(1.0f, 1.0f, 1.0f, 1.0f));
++        SetShaderUniformVector4(handle, "uLightPos", Vector4(0.0f, 0.0f, 0.0f, 1.0f));
++        SetShaderUniformVector4(handle, "uAmbientColor", Vector4(0.06f, 0.08f, 0.06f, 1.0f));
++        SetShaderUniformVector4(handle, "uLightColor", Vector4(0.6f, 0.6f, 0.6f, 1.0f));
++        SetShaderUniformVector4(handle, "gDiscardColor", Vector4(1.0f, 0.0f, 1.0f, 1.0f));
++        SetShaderUniformFloat(handle, "gPointSize", 6.0f);
++        SetShaderUniformFloat(handle, "gDiscardColorTolerance", 0.1f);
++        SetShaderUniformFloat(handle, "uDiffuseVisible", 1.0f);
++        SetShaderUniformFloat(handle, "uLightmapMultiplier", 2.0f);
++    }
++
+     // Finally return the shader handle.
+     return reinterpret_cast<ShaderHandle>(program);
+ }
+diff --git a/Source/Engine/Rendering/Graphics/OpenGL/GAPI_OpenGL.h b/Source/Engine/Rendering/Graphics/OpenGL/GAPI_OpenGL.h
+index f57fd95..61fb377 100644
+--- a/Source/Engine/Rendering/Graphics/OpenGL/GAPI_OpenGL.h
++++ b/Source/Engine/Rendering/Graphics/OpenGL/GAPI_OpenGL.h
+@@ -73,4 +73,5 @@ public:
+ private:
+     // Context handle for rendering in OpenGL.
+     void* mContext = nullptr;
++    bool mImGuiInitialized = false;
+ };
+\ No newline at end of file
+diff --git a/Source/Engine/Rendering/Renderer.cpp b/Source/Engine/Rendering/Renderer.cpp
+index 453e861..a2ef20d 100644
+--- a/Source/Engine/Rendering/Renderer.cpp
++++ b/Source/Engine/Rendering/Renderer.cpp
+@@ -134,11 +134,17 @@ bool Renderer::Initialize()
+     // Pre-load additional shaders.
+     // One reason this is important is because GL commands can only run on the main thread.
+     // Avoid dealing with background thread loading of shaders by loading them all up front.
+-    ShaderCache::LoadShader("LightmapTexture", "Uber", { "FEATURE_TEXTURING", "FEATURE_LIGHTMAPS" });
+-    ShaderCache::LoadShader("LitTexture", "Uber", { "FEATURE_TEXTURING", "FEATURE_LIGHTING" });
+-    ShaderCache::LoadShader("Skybox", "Uber", { "FEATURE_SKYBOX" });
+-    ShaderCache::LoadShader("TextColorReplace", "Uber", { "FEATURE_TEXTURING", "FEATURE_COLOR_REPLACE" });
+-    ShaderCache::LoadShader("PointsAsCircles", "Uber", { "FEATURE_TEXTURING", "FEATURE_DRAW_POINTS_AS_CIRCLES" });
++    Shader* lightmapShader = ShaderCache::LoadShader("LightmapTexture", "Uber", { "FEATURE_TEXTURING", "FEATURE_LIGHTMAPS" });
++    Shader* litShader = ShaderCache::LoadShader("LitTexture", "Uber", { "FEATURE_TEXTURING", "FEATURE_LIGHTING" });
++    Shader* skyboxShader = ShaderCache::LoadShader("Skybox", "Uber", { "FEATURE_SKYBOX" });
++    Shader* textColorReplaceShader = ShaderCache::LoadShader("TextColorReplace", "Uber", { "FEATURE_TEXTURING", "FEATURE_COLOR_REPLACE" });
++    Shader* pointsAsCirclesShader = ShaderCache::LoadShader("PointsAsCircles", "Uber", { "FEATURE_TEXTURING", "FEATURE_DRAW_POINTS_AS_CIRCLES" });
++    if(lightmapShader == nullptr || litShader == nullptr || skyboxShader == nullptr ||
++       textColorReplaceShader == nullptr || pointsAsCirclesShader == nullptr)
++    {
++        LOG_FATAL("Failed to compile one or more pre-loaded Uber shader variants!");
++        return false;
++    }
+ 
+     // Create simple shapes (useful for debugging/visualization).
+     // Line

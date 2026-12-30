@@ -1,0 +1,136 @@
+--- a/Source/Engine/UI/UIVideoImage.cpp
++++ b/Source/Engine/UI/UIVideoImage.cpp
+@@ -1,4 +1,6 @@
+ #include "UIVideoImage.h"
++
++#include <cstdio>
+ 
+ #include "AssetManager.h"
+ #include "Texture.h"
+@@ -29,12 +31,16 @@
+     // The name passed is just a filename (e.g. "intro.bik"). Need to convert that into a full path.
+     // Names can also be passed with or without extension, so we have to try to resolve any ambiguous name.
+     std::string videoPath = gAssetManager.FindLooseFilePath(videoName, { "bik", "avi" });
++    fprintf(stderr, "[TRACE] UIVideoImage::Play name=%s path=%s\n", videoName.c_str(), videoPath.c_str());
++    fflush(stderr);
+ 
+     // Create new video.
+     mVideo = new VideoState(videoPath.c_str());
+ 
+     // On create, video begins playing immediately, assuming no error occurs.
+     // If stopped, something happened, and video will not play. Clean up and get out of here.
++    fprintf(stderr, "[TRACE] UIVideoImage::Play video created, stopped=%d\n", (int)mVideo->IsStopped());
++    fflush(stderr);
+     if(mVideo->IsStopped())
+     {
+         EndVideoPlayback();
+@@ -62,6 +68,12 @@
+     // Set texture to display on this image, resizing if needed.
+     // This only needs to be set once, since the video system just keeps updating the texture's pixels!
+     SetTexture(mVideoTexture, true);
++    if(mVideoTexture != nullptr)
++    {
++        fprintf(stderr, "[TRACE] UIVideoImage::Play texture=%p %ux%u\n", (void*)mVideoTexture,
++                mVideoTexture->GetWidth(), mVideoTexture->GetHeight());
++        fflush(stderr);
++    }
+     return true;
+ }
+ 
+@@ -91,6 +103,15 @@
+ {
+     if(mVideo != nullptr)
+     {
++        static int sVideoUpdates = 0;
++        if((sVideoUpdates % 120) == 0)
++        {
++            fprintf(stderr, "[TRACE] UIVideoImage::OnUpdate n=%d playing=%d stopped=%d\n",
++                    sVideoUpdates, (int)IsPlaying(), (int)mVideo->IsStopped());
++            fflush(stderr);
++        }
++        ++sVideoUpdates;
++
+         // Updating the video keeps new pixels flowing into the video texture each frame.
+         mVideo->Update();
+ 
+@@ -105,6 +126,10 @@
+ 
+ void UIVideoImage::EndVideoPlayback()
+ {
++    fprintf(stderr, "[TRACE] UIVideoImage::EndVideoPlayback hadVideo=%d hasCallback=%d\n",
++            (int)(mVideo != nullptr), (int)(mCallback != nullptr));
++    fflush(stderr);
++
+     // Delete any video that was playing.
+     if(mVideo != nullptr)
+     {
+--- a/Source/Engine/Video/VideoPlayer.cpp
++++ b/Source/Engine/Video/VideoPlayer.cpp
+@@ -1,4 +1,6 @@
+ #include "VideoPlayer.h"
++
++#include <cstdio>
+ 
+ #include "Actor.h"
+ #include "InputManager.h"
+@@ -72,7 +74,9 @@
+ 
+     // Play the video or fail out.
+     // Note that, if playback fails (maybe video file is missing), the callback is still executed.
+-    bool videoPlaying = mVideoImage->Play(videoName, [this, callback](){
++    bool videoPlaying = mVideoImage->Play(videoName, [this, callback, videoName](){
++        fprintf(stderr, "[TRACE] VideoPlayer finished: %s\n", videoName.c_str());
++        fflush(stderr);
+         if(mAutoclose)
+         {
+             Hide();
+@@ -82,6 +86,9 @@
+             callback();
+         }
+     });
++    fprintf(stderr, "[TRACE] VideoPlayer::Play name=%s fullscreen=%d autoclose=%d playing=%d\n",
++            videoName.c_str(), (int)fullscreen, (int)autoclose, (int)videoPlaying);
++    fflush(stderr);
+     if(!videoPlaying)
+     {
+         gReportManager.Log("Error", "No movie specified for the movie layer.");
+--- a/Source/Engine/GEngine.cpp
++++ b/Source/Engine/GEngine.cpp
+@@ -1,3 +1,4 @@
++#include <cstdio>
+ #include "GEngine.h"
+ 
+ #include <cassert>
+@@ -560,9 +561,13 @@
+ 
+ void GEngine::ShowTitleScreen()
+ {
++    fprintf(stderr, "[TRACE] ShowTitleScreen requested\n");
++    fflush(stderr);
+     // Make sure all background loading completes before showing title screen.
+     // (not 100% technically necessary, this is just a good "airlock" to ensure all stuff is loaded)
+     Loader::DoAfterLoading([](){
++        fprintf(stderr, "[TRACE] ShowTitleScreen executing (loading done)\n");
++        fflush(stderr);
+         gGK3UI.ShowTitleScreen();
+     });
+ }
+@@ -897,7 +902,17 @@
+ {
+     PROFILER_SCOPED(GenerateOutputs);
+ 
+-    if(gSceneManager.IsSceneLoading()) { return; }
++    if(gSceneManager.IsSceneLoading())
++    {
++        static int sLoadingSkip = 0;
++        if((sLoadingSkip % 120) == 0)
++        {
++            fprintf(stderr, "[TRACE] GenerateOutputs: scene loading (skipping clear/render/present) n=%d\n", sLoadingSkip);
++            fflush(stderr);
++        }
++        ++sLoadingSkip;
++        return;
++    }
+ 
+     // Clear screen.
+     gRenderer.Clear();
